@@ -32,8 +32,21 @@ function createClient(jar?: CookieJar) {
     jar: cookieJar, 
     withCredentials: true,
     proxy: axiosClient.defaults.proxy,
+    httpsAgent: axiosClient.defaults.httpsAgent,
     timeout: axiosClient.defaults.timeout || 25000
   }));
+
+  // Apply Oxylabs geolocation headers if using Oxylabs
+  client.interceptors.request.use((config) => {
+    if (process.env.PROXY_URL && process.env.PROXY_URL.includes('unblock.oxylabs.io')) {
+      config.headers = config.headers || {};
+      config.headers['x-oxylabs-geo-location'] = 'India';
+    }
+    return config;
+  }, (error) => {
+    return Promise.reject(error);
+  });
+
   return { client, jar: cookieJar };
 }
 
