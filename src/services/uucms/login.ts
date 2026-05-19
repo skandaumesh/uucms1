@@ -6,6 +6,7 @@ import * as cheerio from 'cheerio';
 import { SessionManager, UUCMS_Session } from './sessionManager';
 import { extractCSRFToken, extractAllFormFields } from './csrf';
 import upstash from '@/lib/upstash';
+import axiosClient from '@/lib/axios';
 
 const UUCMS_BASE_URL = 'https://uucms.karnataka.gov.in';
 
@@ -30,8 +31,8 @@ function createClient(jar?: CookieJar) {
   const client = wrapper(axios.create({ 
     jar: cookieJar, 
     withCredentials: true,
-    proxy: false, // No proxy — direct connection
-    timeout: 25000 // 25s timeout for government sites (Vercel allows up to 60s)
+    proxy: axiosClient.defaults.proxy,
+    timeout: axiosClient.defaults.timeout || 25000
   }));
   return { client, jar: cookieJar };
 }

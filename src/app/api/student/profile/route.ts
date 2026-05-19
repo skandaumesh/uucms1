@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { jwtVerify } from 'jose';
 import upstash from '@/lib/upstash';
-import axios from 'axios';
+import axios from '@/lib/axios';
 import * as cheerio from 'cheerio';
 import { SessionManager } from '@/services/uucms/sessionManager';
 import { parseProfile, parseFullProfile } from '@/services/uucms/parser';
