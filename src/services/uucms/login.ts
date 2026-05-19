@@ -32,7 +32,6 @@ function createClient(jar?: CookieJar) {
     jar: cookieJar, 
     withCredentials: true,
     proxy: axiosClient.defaults.proxy,
-    httpsAgent: axiosClient.defaults.httpsAgent,
     timeout: axiosClient.defaults.timeout || 25000
   }));
 

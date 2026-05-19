@@ -1,9 +1,7 @@
 import axios from 'axios';
-import https from 'https';
 
 // Get proxy config from environment variables
 let proxyConfig: any = false;
-let httpsAgent: any = undefined;
 
 if (process.env.PROXY_URL) {
   try {
@@ -21,12 +19,12 @@ if (process.env.PROXY_URL) {
       };
     }
     
-    // Oxylabs Web Unblocker intercepts HTTPS and requires ignoring SSL verification
+    // Oxylabs Web Unblocker intercepts HTTPS and requires ignoring SSL verification.
+    // Setting NODE_TLS_REJECT_UNAUTHORIZED = '0' globally in Node.js bypasses 
+    // certificate checks without conflicting with axios-cookiejar-support's internal agent.
     if (parsed.hostname.includes('oxylabs.io') || process.env.IGNORE_SSL === 'true') {
-      httpsAgent = new https.Agent({
-        rejectUnauthorized: false,
-      });
-      console.log(`[Proxy] Enabled rejectUnauthorized: false for SSL-interception proxy`);
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+      console.log(`[Proxy] Set NODE_TLS_REJECT_UNAUTHORIZED = '0' globally for SSL-interception proxy`);
     }
 
     console.log(`[Proxy] Configured Axios proxy using ${parsed.hostname}`);
@@ -38,7 +36,6 @@ if (process.env.PROXY_URL) {
 // Create a pre-configured Axios client with proxy support
 const axiosClient = axios.create({
   proxy: proxyConfig,
-  httpsAgent: httpsAgent,
   timeout: 25000, // 25s default timeout for government site requests
 });
 
