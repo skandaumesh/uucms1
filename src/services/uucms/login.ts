@@ -9,19 +9,32 @@ import upstash from '@/lib/upstash';
 
 const UUCMS_BASE_URL = 'https://uucms.karnataka.gov.in';
 
-// Setup axios with cookie support and secure rotating proxy tunnel
-const proxyConfig = {
-  protocol: 'http',
-  host: '27.34.242.98',
-  port: 80
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
+  'Cache-Control': 'no-cache',
+  'Pragma': 'no-cache',
+  'Sec-Ch-Ua': '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+  'Sec-Ch-Ua-Mobile': '?0',
+  'Sec-Ch-Ua-Platform': '"Windows"',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Upgrade-Insecure-Requests': '1'
 };
 
-const jar = new CookieJar();
-const client = wrapper(axios.create({ 
-  jar, 
-  withCredentials: true,
-  proxy: proxyConfig 
-}));
+// Create a fresh cookie-aware client for each request (serverless-safe)
+function createClient(jar?: CookieJar) {
+  const cookieJar = jar || new CookieJar();
+  const client = wrapper(axios.create({ 
+    jar: cookieJar, 
+    withCredentials: true,
+    proxy: false, // No proxy — direct connection
+    timeout: 25000 // 25s timeout for government sites (Vercel allows up to 60s)
+  }));
+  return { client, jar: cookieJar };
+}
 
 const encryptPassword = (password: string) => {
   const key = CryptoJS.enc.Utf8.parse('8080808080808080');
@@ -35,26 +48,13 @@ const encryptPassword = (password: string) => {
 };
 
 export const initiateLogin = async () => {
+  const { client, jar } = createClient();
   const loginUrl = `${UUCMS_BASE_URL}/Login/Index`;
+  
   const res = await client.get(loginUrl, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Cache-Control': 'no-cache',
-      'Pragma': 'no-cache',
-      'Sec-Ch-Ua': '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
-      'Sec-Ch-Ua-Mobile': '?0',
-      'Sec-Ch-Ua-Platform': '"Windows"',
-      'Sec-Fetch-Dest': 'document',
-      'Sec-Fetch-Mode': 'navigate',
-      'Sec-Fetch-Site': 'none',
-      'Upgrade-Insecure-Requests': '1'
-    },
-    timeout: 10000
+    headers: BROWSER_HEADERS
   });
   
-  const $ = cheerio.load(res.data);
   const csrfToken = extractCSRFToken(res.data);
   const hiddenFields = extractAllFormFields(res.data);
   
@@ -89,12 +89,8 @@ export const completeLogin = async (tempSessionId: string, username: string, pas
   const currentJar = CookieJar.fromJSON(typeof jarData === 'string' ? JSON.parse(jarData) : jarData);
   const { csrfToken, generatedCaptcha } = typeof metaData === 'string' ? JSON.parse(metaData) : metaData;
   
-  // Use a dedicated client for this session to handle cookie updates automatically via secure proxy
-  const sessionClient = wrapper(axios.create({ 
-    jar: currentJar, 
-    withCredentials: true,
-    proxy: proxyConfig
-  }));
+  // Use a dedicated client for this session with the restored cookie jar
+  const { client: sessionClient } = createClient(currentJar);
   
   const loginUrl = `${UUCMS_BASE_URL}/Login/Index`;
   
